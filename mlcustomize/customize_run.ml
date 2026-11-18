@@ -284,6 +284,10 @@ let run (g : G.guestfs) root (ops : ops) =
       message (f_"Scrubbing: %s") path;
       g#scrub_file path
 
+    | `SetXAttr (filename, attrname, attrvalue) ->
+       message (f_"Set extended attribute %s on %s") attrname filename;
+       g#setxattr attrname attrvalue (String.length attrvalue) filename
+
     | `SSHInject (user, selector) ->
       if unix_like (g#inspect_get_type root) then (
         message (f_"SSH key inject: %s") user;
