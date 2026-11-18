@@ -85,6 +85,8 @@ and op = [
       (* --run-command 'CMD+ARGS' *)
   | `Scrub of string
       (* --scrub FILE *)
+  | `SetXAttr of string * string * string
+      (* --setxattr FILE:NAME:VALUE *)
   | `SSHInject of string * Ssh_key.ssh_key_selector
       (* --ssh-inject USER[:SELECTOR] *)
   | `TarIn of string * string
@@ -208,7 +210,7 @@ let rec argspec ?(v2v = false) () =
       ),
       s_"Change the owner user and group ID of a file or directory"
     ),
-    Some "UID:GID:PATH", "Change the owner user and group ID of a file or directory in the guest.\nNote:\n\n=over 4\n\n=item *\n\nOnly numeric UIDs and GIDs will work, and these may not be the same\ninside the guest as on the host.\n\n=item *\n\nThis will not work with Windows guests.\n\n=back\n\nFor example:\n\n virt-customize --chown '0:0:/var/log/audit.log'\n\nSee also: I<--upload>.", false;
+    Some "UID:GID:PATH", "Change the owner user and group ID of a file or directory in the guest.\nNote:\n\n=over 4\n\n=item *\n\nOnly numeric UIDs and GIDs will work, and these may not be the same\ninside the guest as on the host.\n\n=item *\n\nThis will not work with Windows guests.\n\n=back\n\nFor example:\n\n virt-customize --chown '0:0:/var/log/audit.log'\n\nSee also: I<--setxattr>, I<--upload>.", false;
     (
       [ L"commands-from-file" ],
       Getopt.String (
@@ -386,6 +388,17 @@ let rec argspec ?(v2v = false) () =
       s_"Scrub a file"
     ),
     Some "FILE", "Scrub a file from the guest.  This is like I<--delete> except that:\n\n=over 4\n\n=item *\n\nIt scrubs the data so a guest could not recover it.\n\n=item *\n\nIt cannot delete directories, only regular files.\n\n=back", false;
+    (
+      [ L"setxattr" ],
+      Getopt.String (
+        s_"FILE:NAME:VALUE",
+        fun s ->
+          let p = split_string_triplet "setxattr" s in
+          List.push_front (`SetXAttr p) ops
+      ),
+      s_"Set an extended attribute, including SELinux label"
+    ),
+    Some "FILE:NAME:VALUE", "Set an extended attribute on a single file or\ndirectory.\n\nThe most common use is to set the SELinux label of a file:\n\n virt-customize --setxattr /etc/passwd:security.selinux:system_u:object_r:passwd_file_t:s0\n\nBut other attributes can be set too, eg:\n\n virt-customize --setxattr /home/user/file:user.md5:a1514c9bd...\n\nNote that the parameter has three colon-separated fields, the\nfilename, the extended attribute name, and the extended attribute\nvalue.  The filename and attribute name cannot contain C<:> but\nthe value can.\n\nSee also: I<--chown>, I<--upload>.", false;
     (
       [ L"ssh-inject" ],
       Getopt.String (

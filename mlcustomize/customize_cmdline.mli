@@ -77,6 +77,8 @@ and op = [
       (* --run-command 'CMD+ARGS' *)
   | `Scrub of string
       (* --scrub FILE *)
+  | `SetXAttr of string * string * string
+      (* --setxattr FILE:NAME:VALUE *)
   | `SSHInject of string * Ssh_key.ssh_key_selector
       (* --ssh-inject USER[:SELECTOR] *)
   | `TarIn of string * string

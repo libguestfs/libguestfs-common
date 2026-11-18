@@ -85,7 +85,7 @@ For example:
 
  virt-customize --chown '0:0:/var/log/audit.log'
 
-See also: I<--upload>.
+See also: I<--setxattr>, I<--upload>.
 
 =item B<--commands-from-file> FILENAME
 
@@ -463,6 +463,26 @@ Use this option with care, since incorrectly labelled files
 even outside the FHS may cause the guest to fail to boot.
 
 The default is to relabel the whole filesystem.
+
+=item B<--setxattr> FILE:NAME:VALUE
+
+Set an extended attribute on a single file or
+directory.
+
+The most common use is to set the SELinux label of a file:
+
+ virt-customize --setxattr /etc/passwd:security.selinux:system_u:object_r:passwd_file_t:s0
+
+But other attributes can be set too, eg:
+
+ virt-customize --setxattr /home/user/file:user.md5:a1514c9bd...
+
+Note that the parameter has three colon-separated fields, the
+filename, the extended attribute name, and the extended attribute
+value.  The filename and attribute name cannot contain C<:> but
+the value can.
+
+See also: I<--chown>, I<--upload>.
 
 =item B<--ssh-inject> USER[:SELECTOR]
 
