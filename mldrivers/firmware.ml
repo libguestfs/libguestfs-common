@@ -46,18 +46,27 @@ let detect_firmware g =
        debug "%s (ignored)" msg;
        false
   in
-  let accumulate_partition (esp_parts, bboot) part =
+  let rec accumulate_partition (esp_parts, bboot) part =
     let dev = g#part_to_dev part in
     if parttype_is_gpt dev then
       let partnum = g#part_to_partnum part in
       let part_type_guid = g#part_get_gpt_type dev partnum in
       match part_type_guid with
       (* EFI system partition *)
-      | "C12A7328-F81F-11D2-BA4B-00A0C93EC93B" -> part :: esp_parts, bboot
+      | "C12A7328-F81F-11D2-BA4B-00A0C93EC93B"
+         (* Ignore a guest which has this GUID but nothing inside.
+            RHEL-323450
+          *)
+         when is_esp_filesystem part -> part :: esp_parts, bboot
       (* BIOS boot partition *)
       | "21686148-6449-6E6F-744E-656564454649" -> esp_parts, true
       | _ -> esp_parts, bboot
     else esp_parts, bboot
+  (* https://uefi.org/specs/UEFI/2.11/13_Protocols_Media_Access.html#file-system-format-1 *)
+  and is_esp_filesystem part =
+    match g#vfs_type part with
+    | "fat" | "vfat" -> true
+    | _ -> false
   in
 
   let esp_partitions, bios_boot =
