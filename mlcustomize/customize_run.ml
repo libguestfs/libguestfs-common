@@ -111,7 +111,8 @@ let run (g : G.guestfs) root (ops : ops) =
   in
 
   (* Helper function to convert --inject-blnsvr/--inject-qemu-ga/
-   * --inject-virtio-win method parameter into a virtio-win handle.
+   * --inject-virtio-win/--inject-virtio-win-gt method parameter into
+   * a virtio-win handle.
    *)
   let get_virtio_win_handle op meth =
     if g#inspect_get_type root <> "windows" then (
@@ -247,6 +248,15 @@ let run (g : G.guestfs) root (ops : ops) =
                              found for this Windows version in the \
                              virtio-win source that you specified")
              )
+       )
+
+    | `InjectVirtioWinGT meth ->
+       (match get_virtio_win_handle "--inject-virtio-win-gt" meth with
+        | None -> ()
+        | Some t ->
+           if not (Inject_virtio_win.inject_virtio_win_gt t) then
+             warning (f_"--inject-virtio-win-gt: virtio-win guest tools MSI \
+                         not found in virtio-win source that you specified")
        )
 
     | `InstallPackages pkgs ->

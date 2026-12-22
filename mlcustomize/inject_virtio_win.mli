@@ -101,6 +101,13 @@ val inject_blnsvr : t -> bool
 
     Returns [true] iff we were able to inject the Balloon Server. *)
 
+val inject_virtio_win_gt : t -> bool
+(** Inject the virtio-win guest tools MSI
+    (eg. [virtio-win-gt-x64.msi]) into a Windows guest.  A firstboot
+    script is also injected which should install the MSI.
+
+    Returns [true] iff we were able to inject the guest tools MSI. *)
+
 val get_driverdir : t -> string
 (** Return the libguestfs path where drivers get installed, usually
     something like ["/Windows/system32/Drivers/VirtIO"].
