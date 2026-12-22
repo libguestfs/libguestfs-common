@@ -59,6 +59,8 @@ and op = [
       (* --inject-qemu-ga METHOD *)
   | `InjectVirtioWin of string
       (* --inject-virtio-win METHOD *)
+  | `InjectVirtioWinGT of string
+      (* --inject-virtio-win-gt METHOD *)
   | `InstallPackages of string list
       (* --install PKG,PKG.. *)
   | `Link of string * string list

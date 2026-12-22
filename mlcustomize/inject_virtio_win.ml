@@ -310,6 +310,19 @@ and inject_blnsvr ({ g; root } as t) =
      configure_blnsvr t driverdir blnsvr;
      true
 
+and inject_virtio_win_gt ({ g; root } as t) =
+  (* Copy the virtio-win guest tools MSI(s) to the guest. *)
+  let dir, dir_win = Firstboot.firstboot_dir g root in
+  let dir_win = Option.value dir_win ~default:dir in
+  let tempdir = sprintf "%s/Temp" dir in
+  let tempdir_win = sprintf "%s\\Temp" dir_win in
+  g#mkdir_p tempdir;
+
+  let msi_files = copy_virtio_win_gt t tempdir in
+  if msi_files <> [] then
+    configure_virtio_win_gt t tempdir_win msi_files;
+  msi_files <> [] (* return true if we found some guest tools MSI files *)
+
 and add_storage_driver_to_registry t ((g, root) as reg) drv_name drv_pciid =
   let ddb_node = g#hivex_node_get_child root "DriverDatabase" in
 
@@ -400,6 +413,11 @@ and copy_qemu_ga t tempdir =
 
 and copy_blnsvr t tempdir =
   copy_from_virtio_win t "/" tempdir (virtio_iso_path_matches_blnsvr t)
+    (fun () ->
+      error (f_"root directory ‘/’ is missing from the virtio-win directory or ISO.\n\nThis should not happen and may indicate that virtio-win or virt-v2v is broken in some way.  Please report this as a bug with a full debug log."))
+
+and copy_virtio_win_gt t tempdir =
+  copy_from_virtio_win t "/" tempdir (virtio_iso_path_matches_virtio_win_gt t)
     (fun () ->
       error (f_"root directory ‘/’ is missing from the virtio-win directory or ISO.\n\nThis should not happen and may indicate that virtio-win or virt-v2v is broken in some way.  Please report this as a bug with a full debug log."))
 
@@ -579,6 +597,20 @@ and virtio_iso_path_matches_qemu_ga t path =
 and virtio_iso_path_matches_blnsvr t path =
   virtio_iso_path_matches_guest_os t path && PCRE.matches re_blnsvr path
 
+(* Given a path of a file relative to the root of the directory tree
+ * with virtio-win drivers, figure out if it's the guest tools MSI
+ * suitable for the current guest architecture.
+ *)
+and virtio_iso_path_matches_virtio_win_gt t path =
+  (* Lowercased path, since the ISO may contain upper or lowercase path
+   * elements.
+   *)
+  let lc_name = String.lowercase_ascii (Filename.basename path) in
+  match t.inspection.i_arch, lc_name with
+  | ("i386", "virtio-win-gt-x86.msi")
+  | ("x86_64", "virtio-win-gt-x64.msi") -> true
+  | _ -> false
+
 (* Install qemu-ga.  [files] is the non-empty list of possible qemu-ga
  * installers we detected.
  *)
@@ -624,6 +656,52 @@ and configure_qemu_ga t tempdir_win files =
   ) files;
 
   Firstboot.add_firstboot_powershell t.g t.root "install-qemu-ga" !script
+
+(* Install virtio-win guest tools.  [files] is the non-empty list of
+ * possible guest tools MSI installers we detected.
+ *)
+and configure_virtio_win_gt t tempdir_win files =
+  let script = ref [] in
+  let add = List.push_back script in
+
+  add "# Virt-v2v script which installs virtio-win guest tools";
+  add "";
+  add "# Uncomment this line for lots of debug output.";
+  add "# Set-PSDebug -Trace 2";
+  add "";
+  add "Write-Host Installing virtio-win guest tools";
+  add "";
+  add "# Run virtio-win guest tools installers";
+  List.iter (
+    fun msi ->
+      add (sprintf {|$msi = "%s\%s"|} tempdir_win msi);
+      add {|$logfile = "$msi.log"|};
+      add {|$maxAttempts = 10|};
+      add {|$retryDelay = 60|};
+      add {|for ($attempt = 1; $attempt -le $maxAttempts; $attempt++) {|};
+      add {|  Write-Host "Attempt $attempt of $maxAttempts"|};
+      add {|  Write-Host "Writing log to $logfile"|};
+      (* [`] is an escape char for double quotes.
+       * [-PassThru] ensures that [Start-Process] returns the cmd object
+       * so we can get the exit code.
+       *)
+      add {|  $proc = Start-Process -Wait -PassThru -FilePath "$msi" -ArgumentList "/norestart","/qn","/l+*vx","`"$logfile`""|};
+      add {|  $exitCode = $proc.ExitCode|};
+      add {|  Write-Host "Exit code: $exitCode"|};
+      add {|  if ($exitCode -eq 0) {|};
+      add {|    Write-Host "virtio-win guest tools installed successfully"|};
+      add {|    break|};
+      add {|  }|};
+      add {|  if ($attempt -lt $maxAttempts) {|};
+      add {|    Write-Host "Install failed, retrying in $retryDelay seconds..."|};
+      add {|    Start-Sleep -Seconds $retryDelay|};
+      add {|  } else {|};
+      add {|    Write-Host "Install failed after $maxAttempts attempts"|};
+      add {|  }|};
+      add {|}|}
+  ) files;
+
+  Firstboot.add_firstboot_powershell t.g t.root "install-virtio-win-gt" !script
 
 and configure_blnsvr t driverdir blnsvr =
   let cmd = sprintf "\

@@ -67,6 +67,8 @@ and op = [
       (* --inject-qemu-ga METHOD *)
   | `InjectVirtioWin of string
       (* --inject-virtio-win METHOD *)
+  | `InjectVirtioWinGT of string
+      (* --inject-virtio-win-gt METHOD *)
   | `InstallPackages of string list
       (* --install PKG,PKG.. *)
   | `Link of string * string list
@@ -308,6 +310,12 @@ let rec argspec ?(v2v = false) () =
       s_"Inject virtio-win drivers into a Windows guest"
     ),
     Some "METHOD", "Inject virtio-win drivers into a Windows guest.  These drivers\nadd virtio accelerated drivers suitable when running on top of\na hypervisor that supports virtio (such as qemu/KVM).  The\noperation also adjusts the Windows Registry so that the drivers\nare installed when the guest boots.\n\nThe parameter can be one of:\n\n=over 4\n\n=item ISO\n\nThe path to the ISO image containing the virtio-win drivers\n(eg. F</usr/share/virtio-win/virtio-win.iso>).\n\n=item DIR\n\nThe directory containing the unpacked virtio-win drivers\n(eg. F</usr/share/virtio-win>).\n\n=back\n\nNote that to do a full conversion of a Windows guest from a\nforeign hypervisor like VMware (which involves many other operations)\nyou should use the L<virt-v2v(1)> tool instead of this.", true;
+    (
+      [ L"inject-virtio-win-gt" ],
+      Getopt.String (s_"METHOD", fun s -> List.push_front (`InjectVirtioWinGT s) ops),
+      s_"Inject virtio-win guest tools MSI into a Windows guest"
+    ),
+    Some "METHOD", "Inject the official virtio-win guest tools MSI into a Windows\nguest (eg. F<virtio-win-gt-x64.msi>).  This operation also injects\na firstboot script so that the MSI is installed when the guest\nboots.\n\nThe MSI installs virtio-win drivers and the balloon service.  It\ndoes B<not> install the QEMU Guest Agent (use I<--inject-qemu-ga>\nfor that).  The guest tools MSI supports Windows 10 / Windows\nServer 2016 and later only.\n\nThe parameter is the same as used by the I<--inject-virtio-win> operation.\n\nNote that to do a full conversion of a Windows guest from a\nforeign hypervisor like VMware (which involves many other operations)\nyou should use the L<virt-v2v(1)> tool instead of this.", true;
     (
       [ L"install" ],
       Getopt.String (
